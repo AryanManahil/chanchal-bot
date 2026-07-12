@@ -1,0 +1,5 @@
+import MetaTrader5 as mt5
+
+SYMBOL = "EURUSD"
+TIMEFRAME = mt5.TIMEFRAME_M15
+CANDLE_COUNT = 200

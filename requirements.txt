@@ -1,0 +1,16 @@
+MetaTrader5==5.0.45
+pandas==2.3.0
+numpy==2.3.1
+
+ta==0.11.0
+
+fastapi==0.115.0
+uvicorn==0.30.0
+
+sqlalchemy==2.0.32
+psycopg2-binary==2.9.9
+
+python-dotenv==1.1.1
+loguru==0.7.3
+
+APScheduler==3.10.4

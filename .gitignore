@@ -1,0 +1,49 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.so
+
+# Virtual Environments
+venv/
+.venv/
+
+# Environment
+.env
+.env.*
+
+# IDE
+.idea/
+.vscode/
+
+# Logs
+logs/
+*.log
+
+# Database
+*.db
+*.sqlite3
+
+# Python Cache
+.pytest_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# Node
+node_modules/
+package-lock.json
+
+# React
+trading-saas-ui/node_modules/
+trading-saas-ui/dist/
+trading-saas-ui/build/
+
+# Build
+dist/
+build/
+
+# OS
+.DS_Store
+Thumbs.db

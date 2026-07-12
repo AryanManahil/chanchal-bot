@@ -1,0 +1,67 @@
+1.mkdir chanchal-bot
+cd chanchal-bot
+2.mkdir -p app/api
+mkdir -p app/core
+mkdir -p app/db
+mkdir -p app/models
+mkdir -p app/services
+mkdir -p app/strategies
+mkdir -p app/risk
+mkdir -p app/mt5
+mkdir -p app/scheduler
+
+mkdir -p tests
+mkdir -p migrations
+mkdir -p logs
+
+3.touch app/__init__.py
+
+touch app/api/__init__.py
+touch app/core/__init__.py
+touch app/db/__init__.py
+touch app/models/__init__.py
+touch app/services/__init__.py
+touch app/strategies/__init__.py
+touch app/risk/__init__.py
+touch app/mt5/__init__.py
+touch app/scheduler/__init__.py
+
+4.touch main.py
+
+touch app/core/config.py
+
+touch app/db/database.py
+
+touch app/models/trade.py
+touch app/models/signal.py
+touch app/models/audit_log.py
+
+touch app/api/routes.py
+
+touch app/strategies/ema_rsi.py
+
+touch app/risk/risk_manager.py
+
+touch app/mt5/connection.py
+touch app/mt5/market.py
+
+touch app/services/trading_service.py
+
+touch app/scheduler/jobs.py
+
+5.touch requirements.txt
+touch Dockerfile
+touch docker-compose.yml
+touch .env
+touch .gitignore
+touch README.md
+
+5.touch requirements.txt
+touch Dockerfile
+touch docker-compose.yml
+touch .env
+touch .gitignore
+touch README.md
+
+6.touch logs/trading.log
+
