@@ -5,9 +5,9 @@ from app.models.risk import Risk
 
 class RiskRepository:
 
-    # ==================================================
+    # =====================================
     # CREATE
-    # ==================================================
+    # =====================================
 
     def create(
         self,
@@ -21,15 +21,15 @@ class RiskRepository:
 
         return risk
 
-    # ==================================================
+    # =====================================
     # GET BY ID
-    # ==================================================
+    # =====================================
 
     def get_by_id(
         self,
         db: Session,
         risk_id: int,
-    ):
+    ) -> Risk | None:
 
         return (
             db.query(Risk)
@@ -37,14 +37,14 @@ class RiskRepository:
             .first()
         )
 
-    # ==================================================
+    # =====================================
     # GET ALL
-    # ==================================================
+    # =====================================
 
     def get_all(
         self,
         db: Session,
-    ):
+    ) -> list[Risk]:
 
         return (
             db.query(Risk)
@@ -52,77 +52,60 @@ class RiskRepository:
             .all()
         )
 
-    # ==================================================
+    # =====================================
+    # GET USER DEFAULT RISK
+    # One risk profile per user
+    # =====================================
+
+    def get_by_user(
+        self,
+        db: Session,
+        user_id: int,
+    ) -> Risk | None:
+
+        return (
+            db.query(Risk)
+            .filter(Risk.user_id == user_id)
+            .first()
+        )
+
+    # =====================================
     # UPDATE
-    # ==================================================
+    # =====================================
 
     def update(
         self,
         db: Session,
         risk: Risk,
-    ):
+    ) -> Risk:
 
         db.commit()
         db.refresh(risk)
 
         return risk
 
-    # ==================================================
+    # =====================================
     # DELETE
-    # ==================================================
+    # =====================================
 
     def delete(
         self,
         db: Session,
         risk: Risk,
-    ):
+    ) -> None:
 
         db.delete(risk)
         db.commit()
 
-        return risk
-
-    # ==================================================
-    # GET BY BOT
-    # ==================================================
-
-    def get_by_bot(
-        self,
-        db: Session,
-        bot_id: int,
-    ):
-
-        return (
-            db.query(Risk)
-            .filter(Risk.bot_id == bot_id)
-            .first()
-        )
-
-    # ==================================================
-    # USER RISKS
-    # ==================================================
-
-    def list_by_user(
-        self,
-        db: Session,
-        user_id: int,
-    ):
-
-        return (
-            db.query(Risk)
-            .filter(Risk.user_id == user_id)
-            .all()
-        )
-
-    # ==================================================
+    # =====================================
     # ENABLE
-    # ==================================================
+    # =====================================
 
     def enable(
         self,
         db: Session,
         risk: Risk,
-    ):
+    ) -> Risk:
 
         risk.enabled = True
 
@@ -131,15 +114,15 @@ class RiskRepository:
 
         return risk
 
-    # ==================================================
+    # =====================================
     # DISABLE
-    # ==================================================
+    # =====================================
 
     def disable(
         self,
         db: Session,
         risk: Risk,
-    ):
+    ) -> Risk:
 
         risk.enabled = False
 

@@ -36,9 +36,9 @@ node_modules/
 package-lock.json
 
 # React
-trading-saas-ui/node_modules/
-trading-saas-ui/dist/
-trading-saas-ui/build/
+frontend/node_modules/
+frontend/dist/
+frontend/build/
 
 # Build
 dist/

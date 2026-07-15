@@ -61,6 +61,7 @@ const BotForm = ({
                     <Option value="GBPUSD">GBPUSD</Option>
                     <Option value="USDJPY">USDJPY</Option>
                     <Option value="XAUUSD">XAUUSD</Option>
+                    <Option value="BTCUSD">GOLD</Option>
                     <Option value="BTCUSD">BTCUSD</Option>
                 </Select>
             </Form.Item>
@@ -105,17 +106,6 @@ const BotForm = ({
                         EMA Cross
                     </Option>
 
-                    <Option value="MACD">
-                        MACD
-                    </Option>
-
-                    <Option value="BOLLINGER">
-                        Bollinger Bands
-                    </Option>
-
-                    <Option value="SUPPORT_RESISTANCE">
-                        Support / Resistance
-                    </Option>
                 </Select>
             </Form.Item>
         </Form>

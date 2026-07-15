@@ -1,9 +1,12 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
 from app.db.database import get_db
 from app.services.risk_service import risk_service
 from app.schemas.risk import RiskUpdate, RiskResponse
+from app.core.security import get_current_user
+from app.models.user import User
+
 
 router = APIRouter(
     prefix="/risks",
@@ -11,102 +14,120 @@ router = APIRouter(
 )
 
 
-# ==================================================
-# GET RISK SETTINGS BY BOT
-# ==================================================
 
-@router.get("/{bot_id}", response_model=RiskResponse)
-def get_risk(
-    bot_id: int,
+@router.get(
+    "/me",
+    response_model=RiskResponse,
+)
+def get_my_risk(
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
 
-    risk = risk_service.get_by_bot(db, bot_id)
+    risk = risk_service.get_by_user(
+        db,
+        current_user.id
+    )
 
-    if not risk:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Risk settings not found",
+
+    if risk is None:
+
+        risk = risk_service.create_default_risk(
+            db,
+            current_user.id
         )
+
 
     return risk
 
 
-# ==================================================
-# UPDATE RISK SETTINGS
-# ==================================================
 
-@router.put("/{bot_id}")
-def update_risk(
-    bot_id: int,
+@router.put(
+    "/me",
+    response_model=RiskResponse,
+)
+def update_my_risk(
     data: RiskUpdate,
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
 
-    risk = risk_service.get_by_bot(db, bot_id)
+    risk = risk_service.get_by_user(
+        db,
+        current_user.id
+    )
 
-    if not risk:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Risk settings not found",
+
+    if risk is None:
+
+        risk = risk_service.create_default_risk(
+            db,
+            current_user.id
         )
+
 
     return risk_service.update_settings(
-        db,
-        risk,
-        data,
+        db=db,
+        risk=risk,
+        data=data,
     )
 
 
-# ==================================================
-# VALIDATE TRADE (CRITICAL SAFETY CHECK)
-# ==================================================
 
-@router.post("/validate")
+@router.post(
+    "/validate"
+)
 def validate_trade(
-    bot_id: int,
-    signal: str,
-    symbol: str,
-    db: Session = Depends(get_db),
+    signal:str,
+    symbol:str,
+    db:Session=Depends(get_db),
+    current_user:User=Depends(get_current_user),
 ):
 
-    risk = risk_service.get_by_bot(db, bot_id)
-
-    if not risk:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Risk config not found",
-        )
-
-    allowed, message = risk_service.validate_trade(
-        signal=signal,
-        symbol=symbol,
-        risk=risk,
+    risk = risk_service.get_by_user(
+        db,
+        current_user.id
     )
 
+
+    if risk is None:
+
+        risk = risk_service.create_default_risk(
+            db,
+            current_user.id
+        )
+
+
+    allowed,message = risk_service.validate_trade(
+        signal,
+        symbol,
+        risk
+    )
+
+
     return {
-        "allowed": allowed,
-        "message": message,
+        "allowed":allowed,
+        "message":message
     }
 
 
-# ==================================================
-# CALCULATE LOT SIZE
-# ==================================================
 
-@router.post("/calculate-lot")
+@router.post(
+    "/calculate-lot"
+)
 def calculate_lot(
-    balance: float,
-    risk_percent: float,
-    stop_loss_pips: float,
+    balance:float,
+    risk_percent:float,
+    stop_loss_pips:float,
 ):
 
     lot = risk_service.calculate_lot_size(
-        balance=balance,
-        risk_percent=risk_percent,
-        stop_loss_pips=stop_loss_pips,
+        balance,
+        risk_percent,
+        stop_loss_pips
     )
 
+
     return {
-        "lot": lot,
+        "lot":lot
     }

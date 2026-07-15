@@ -63,6 +63,9 @@ app = FastAPI(
     title="Chanchal Forex Bot",
     version="1.0.0",
     lifespan=lifespan,
+    swagger_ui_init_oauth={
+        "usePkceWithAuthorizationCodeGrant": False,
+    },
 )
 
 
@@ -84,8 +87,10 @@ app.add_middleware(
 # ==========================================================
 # ROUTES
 # ==========================================================
-app.include_router(router)
-
+app.include_router(
+    router,
+    prefix="/api/v1"
+)
 
 # ==========================================================
 # ROOT

@@ -11,35 +11,39 @@ class RiskService(BaseService):
     def __init__(self):
         super().__init__(risk_repository)
 
-    # ==================================================
-    # CRUD METHODS
-    # ==================================================
+    # =====================================
+    # CRUD
+    # =====================================
 
     def create_risk(
         self,
         db: Session,
         risk: Risk,
-    ):
-        return self.create(db, risk)
+    ) -> Risk:
 
-    def list_risks(
-        self,
-        db: Session,
-    ):
-        return self.list(db)
+        return self.create(db, risk)
 
     def get_risk(
         self,
         db: Session,
         risk_id: int,
-    ):
+    ) -> Risk | None:
+
         return self.get(db, risk_id)
+
+    def list_risks(
+        self,
+        db: Session,
+    ):
+
+        return self.list(db)
 
     def update_risk(
         self,
         db: Session,
         risk: Risk,
     ):
+
         return self.update(db, risk)
 
     def delete_risk(
@@ -47,39 +51,50 @@ class RiskService(BaseService):
         db: Session,
         risk: Risk,
     ):
+
         return self.delete(db, risk)
 
-    # ==================================================
-    # GET RISK BY BOT
-    # ==================================================
+    # =====================================
+    # USER DEFAULT RISK
+    # =====================================
 
-    def get_by_bot(
-        self,
-        db: Session,
-        bot_id: int,
-    ) -> Risk | None:
-        return self.repository.get_by_bot(
-            db,
-            bot_id,
-        )
-
-    # ==================================================
-    # LIST USER RISK SETTINGS
-    # ==================================================
-
-    def list_by_user(
+    def get_by_user(
         self,
         db: Session,
         user_id: int,
-    ):
-        return self.repository.list_by_user(
+    ) -> Risk | None:
+
+        return self.repository.get_by_user(
             db,
             user_id,
         )
 
-    # ==================================================
+    def create_default_risk(
+        self,
+        db: Session,
+        user_id: int,
+    ) -> Risk:
+
+        risk = self.get_by_user(
+            db,
+            user_id,
+        )
+
+        if risk:
+            return risk
+
+        risk = Risk(
+            user_id=user_id,
+        )
+
+        return self.create(
+            db,
+            risk,
+        )
+
+    # =====================================
     # UPDATE SETTINGS
-    # ==================================================
+    # =====================================
 
     def update_settings(
         self,
@@ -87,6 +102,7 @@ class RiskService(BaseService):
         risk: Risk,
         data,
     ):
+
         values = data.model_dump(
             exclude_unset=True,
         )
@@ -103,9 +119,9 @@ class RiskService(BaseService):
             risk,
         )
 
-    # ==================================================
-    # ACCOUNT INFORMATION
-    # ==================================================
+    # =====================================
+    # MT5 ACCOUNT
+    # =====================================
 
     def get_account_info(self):
 
@@ -122,38 +138,78 @@ class RiskService(BaseService):
             "profit": account.profit,
         }
 
-    # ==================================================
-    # CALCULATE LOT SIZE
-    # ==================================================
+    # =====================================
+    # LOT SIZE
+    # =====================================
 
     def calculate_lot_size(
-        self,
-        balance: float,
-        risk_percent: float,
-        stop_loss_pips: float,
+            self,
+            balance: float,
+            risk: Risk,
     ) -> float:
 
-        if stop_loss_pips <= 0:
-            return 0.01
+        # =====================================
+        # FIXED LOT MODE
+        # =====================================
 
-        risk_amount = balance * (
-            risk_percent / 100
+        if risk.risk_mode.upper() == "FIXED":
+
+            if risk.fixed_lot is not None:
+                return round(
+                    risk.fixed_lot,
+                    2,
+                )
+
+        # =====================================
+        # DYNAMIC RISK MODE
+        # =====================================
+
+        if risk.stop_loss_pips <= 0:
+            return risk.min_lot
+
+        # money risk per trade
+
+        risk_amount = (
+                balance *
+                risk.risk_percent /
+                100
         )
 
+        # approximate pip value
         pip_value = 10.0
 
-        lot = risk_amount / (
-            stop_loss_pips * pip_value
+        lot = (
+                risk_amount /
+                (
+                        risk.stop_loss_pips *
+                        pip_value
+                )
         )
+
+        # minimum lot protection
+
+        lot = max(
+            lot,
+            risk.min_lot,
+        )
+
+        # maximum lot protection
+
+        lot = min(
+            lot,
+            risk.max_lot,
+        )
+
+        if lot < risk.min_lot:
+            lot = risk.min_lot
 
         return round(
-            max(lot, 0.01),
+            lot,
             2,
         )
-
-    # ==================================================
-    # DAILY LOSS CHECK
-    # ==================================================
+    # =====================================
+    # DAILY LOSS
+    # =====================================
 
     def check_daily_loss(
         self,
@@ -165,12 +221,12 @@ class RiskService(BaseService):
         if account is None:
             return False
 
-        balance = account["balance"]
-        equity = account["equity"]
-
         loss_percent = (
-            (balance - equity)
-            / balance
+            (
+                account["balance"]
+                - account["equity"]
+            )
+            / account["balance"]
         ) * 100
 
         return (
@@ -178,9 +234,9 @@ class RiskService(BaseService):
             < risk.max_daily_loss_percent
         )
 
-    # ==================================================
-    # DAILY PROFIT CHECK
-    # ==================================================
+    # =====================================
+    # DAILY PROFIT
+    # =====================================
 
     def check_daily_profit(
         self,
@@ -192,12 +248,12 @@ class RiskService(BaseService):
         if account is None:
             return False
 
-        balance = account["balance"]
-        equity = account["equity"]
-
         profit_percent = (
-            (equity - balance)
-            / balance
+            (
+                account["equity"]
+                - account["balance"]
+            )
+            / account["balance"]
         ) * 100
 
         return (
@@ -205,9 +261,9 @@ class RiskService(BaseService):
             < risk.max_daily_profit_percent
         )
 
-    # ==================================================
-    # OPEN POSITION CHECK
-    # ==================================================
+    # =====================================
+    # OPEN POSITIONS
+    # =====================================
 
     def check_open_positions(
         self,
@@ -227,9 +283,9 @@ class RiskService(BaseService):
             < risk.max_open_positions
         )
 
-    # ==================================================
+    # =====================================
     # BUY / SELL FILTER
-    # ==================================================
+    # =====================================
 
     def check_direction(
         self,
@@ -245,9 +301,9 @@ class RiskService(BaseService):
 
         return False
 
-    # ==================================================
+    # =====================================
     # VALIDATE TRADE
-    # ==================================================
+    # =====================================
 
     def validate_trade(
         self,
@@ -257,35 +313,23 @@ class RiskService(BaseService):
     ):
 
         if not risk.enabled:
-            return (
-                False,
-                "Risk module disabled",
-            )
+            return False, "Risk module disabled"
 
         if not self.check_direction(
             signal,
             risk,
         ):
-            return (
-                False,
-                "Direction blocked",
-            )
+            return False, "Direction blocked"
 
         if not self.check_daily_loss(
             risk,
         ):
-            return (
-                False,
-                "Daily loss exceeded",
-            )
+            return False, "Daily loss exceeded"
 
         if not self.check_daily_profit(
             risk,
         ):
-            return (
-                False,
-                "Daily profit target reached",
-            )
+            return False, "Daily profit reached"
 
         if not self.check_open_positions(
             symbol,
@@ -300,6 +344,29 @@ class RiskService(BaseService):
             True,
             "Trade allowed",
         )
+
+    # =====================================
+    # ACTIVE RISK FOR BOT
+    # =====================================
+
+    def get_active(
+            self,
+            db: Session,
+            user_id: int,
+    ) -> Risk:
+
+        risk = self.get_by_user(
+            db,
+            user_id,
+        )
+
+        if risk is None:
+            risk = self.create_default_risk(
+                db,
+                user_id,
+            )
+
+        return risk
 
 
 risk_service = RiskService()
