@@ -1,40 +1,104 @@
 from datetime import datetime
-from pydantic import BaseModel, ConfigDict
 
+from typing import List, Optional
+
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+)
+
+
+# =====================================================
+# CREATE BOT
+# =====================================================
 
 class BotCreate(BaseModel):
-    name: str
-    symbol: str
-    timeframe: str
-    strategy: str
 
+    name: str
+
+    symbol: str
+
+    timeframe: str
+
+    indicators: List[str]
+
+    confirmation_required: int = 2
+
+
+
+# =====================================================
+# UPDATE BOT
+# =====================================================
 
 class BotUpdate(BaseModel):
-    name: str | None = None
-    symbol: str | None = None
-    timeframe: str | None = None
-    strategy: str | None = None
-    status: str | None = None
-    enabled: bool | None = None
 
+    name: Optional[str] = None
+
+    symbol: Optional[str] = None
+
+    timeframe: Optional[str] = None
+
+    indicators: Optional[List[str]] = None
+
+    confirmation_required: Optional[int] = None
+
+    status: Optional[str] = None
+
+    enabled: Optional[bool] = None
+
+
+
+# =====================================================
+# RESPONSE
+# =====================================================
 
 class BotResponse(BaseModel):
+
     id: int
+
     user_id: int
 
+
+    # BASIC
     name: str
+
     symbol: str
+
     timeframe: str
-    strategy: str
+
+
+    # STRATEGY ENGINE
+    indicators: List[str]
+
+    confirmation_required: int
+
+
+
+    # STATUS
 
     status: str
+
     enabled: bool
 
+
+
+    # PERFORMANCE
+
     total_trades: int
+
     winning_trades: int
+
     losing_trades: int
+
     total_profit: str
+
+
+
+    # AUDIT
 
     created_at: datetime
 
-    model_config = ConfigDict(from_attributes=True)
+
+    model_config = ConfigDict(
+        from_attributes=True
+    )

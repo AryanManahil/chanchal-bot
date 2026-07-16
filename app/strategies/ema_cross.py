@@ -1,6 +1,7 @@
 from loguru import logger
 import pandas as pd
 
+from app.indicators.ema import EMAIndicator
 from app.strategies.base import BaseStrategy
 
 
@@ -8,12 +9,13 @@ class EMACrossStrategy(BaseStrategy):
     """
     Fast EMA Cross Strategy
 
-    BUY  : EMA Fast crosses ABOVE EMA Slow
-    SELL : EMA Fast crosses BELOW EMA Slow
+    BUY
+        EMA Fast crosses above EMA Slow
 
-    Returns:
-        BUY
-        SELL
+    SELL
+        EMA Fast crosses below EMA Slow
+
+    Otherwise
         HOLD
     """
 
@@ -22,6 +24,7 @@ class EMACrossStrategy(BaseStrategy):
         fast_period: int = 20,
         slow_period: int = 50,
     ):
+
         self.fast_period = fast_period
         self.slow_period = slow_period
 
@@ -38,22 +41,14 @@ class EMACrossStrategy(BaseStrategy):
 
         data = df.copy()
 
-        data["ema_fast"] = (
-            data["close"]
-            .ewm(
-                span=self.fast_period,
-                adjust=False,
-            )
-            .mean()
+        data["ema_fast"] = EMAIndicator.calculate(
+            data["close"],
+            self.fast_period,
         )
 
-        data["ema_slow"] = (
-            data["close"]
-            .ewm(
-                span=self.slow_period,
-                adjust=False,
-            )
-            .mean()
+        data["ema_slow"] = EMAIndicator.calculate(
+            data["close"],
+            self.slow_period,
         )
 
         prev = data.iloc[-2]

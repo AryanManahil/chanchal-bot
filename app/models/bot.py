@@ -1,10 +1,11 @@
 from sqlalchemy import (
-    Column,
-    Integer,
-    String,
     Boolean,
+    Column,
     DateTime,
     ForeignKey,
+    Integer,
+    JSON,
+    String,
 )
 from sqlalchemy.sql import func
 
@@ -17,11 +18,17 @@ class Bot(Base):
     # ===================================
     # PRIMARY KEY
     # ===================================
-    id = Column(Integer, primary_key=True, index=True)
+
+    id = Column(
+        Integer,
+        primary_key=True,
+        index=True,
+    )
 
     # ===================================
     # OWNER
     # ===================================
+
     user_id = Column(
         Integer,
         ForeignKey("users.id"),
@@ -30,8 +37,9 @@ class Bot(Base):
     )
 
     # ===================================
-    # BASIC INFO
+    # BASIC
     # ===================================
+
     name = Column(
         String(100),
         nullable=False,
@@ -45,6 +53,7 @@ class Bot(Base):
     # ===================================
     # MARKET
     # ===================================
+
     symbol = Column(
         String(20),
         nullable=False,
@@ -59,15 +68,33 @@ class Bot(Base):
 
     # ===================================
     # STRATEGY
+    # Multiple indicators
     # ===================================
-    strategy = Column(
-        String(50),
-        default="EMA_RSI",
+
+    indicators = Column(
+        JSON,
+        nullable=False,
+        default=list,
+    )
+
+    # Example:
+    #
+    # [
+    #   "EMA",
+    #   "MACD",
+    #   "RSI"
+    # ]
+
+    confirmation_required = Column(
+        Integer,
+        nullable=False,
+        default=2,
     )
 
     # ===================================
     # MT5
     # ===================================
+
     magic_number = Column(
         Integer,
         unique=True,
@@ -75,16 +102,13 @@ class Bot(Base):
     )
 
     # ===================================
-    # BOT STATUS
+    # STATUS
     # ===================================
+
     status = Column(
         String(20),
         default="STOPPED",
     )
-    # RUNNING
-    # STOPPED
-    # PAUSED
-    # ERROR
 
     enabled = Column(
         Boolean,
@@ -94,6 +118,7 @@ class Bot(Base):
     # ===================================
     # SCHEDULER
     # ===================================
+
     interval_seconds = Column(
         Integer,
         default=60,
@@ -112,6 +137,7 @@ class Bot(Base):
     # ===================================
     # STATISTICS
     # ===================================
+
     total_trades = Column(
         Integer,
         default=0,
@@ -135,6 +161,7 @@ class Bot(Base):
     # ===================================
     # AUDIT
     # ===================================
+
     created_at = Column(
         DateTime(timezone=True),
         server_default=func.now(),

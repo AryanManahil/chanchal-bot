@@ -2,15 +2,20 @@ from sqlalchemy.orm import Session
 from loguru import logger
 
 from app.models.bot import Bot
+
 from app.repositories.bot_repository import bot_repository
+
 from app.services.base_service import BaseService
+
 from app.services.bot_manager import bot_manager
+
 
 
 class BotService(BaseService):
 
     def __init__(self):
         super().__init__(bot_repository)
+
 
 
     # ==================================================
@@ -24,22 +29,38 @@ class BotService(BaseService):
         bot,
     ):
 
-        db_bot = Bot(
-            user_id=user_id,
-            name=bot.name,
-            symbol=bot.symbol,
-            timeframe=bot.timeframe,
-            strategy=bot.strategy,
 
-            # runtime settings
-            status="inactive",
+        db_bot = Bot(
+
+            user_id=user_id,
+
+            name=bot.name,
+
+            symbol=bot.symbol,
+
+            timeframe=bot.timeframe,
+
+
+            # NEW STRATEGY ENGINE
+            indicators=bot.indicators,
+
+            confirmation_required=
+                bot.confirmation_required,
+
+
+            # runtime
+            status="STOPPED",
+
             enabled=True,
+
         )
+
 
         return self.create(
             db,
             db_bot
         )
+
 
 
     # ==================================================
@@ -49,7 +70,7 @@ class BotService(BaseService):
     def list_bots(
         self,
         db: Session,
-        user_id:int,
+        user_id: int,
     ):
 
         return self.repository.list_by_user(
@@ -58,15 +79,16 @@ class BotService(BaseService):
         )
 
 
+
     # ==================================================
     # GET BOT
     # ==================================================
 
     def get_bot(
         self,
-        db:Session,
-        bot_id:int,
-        user_id:int,
+        db: Session,
+        bot_id: int,
+        user_id: int,
     ):
 
         return self.repository.get_user_bot(
@@ -76,17 +98,19 @@ class BotService(BaseService):
         )
 
 
+
     # ==================================================
     # UPDATE BOT
     # ==================================================
 
     def update_bot(
         self,
-        db:Session,
-        bot_id:int,
-        user_id:int,
+        db: Session,
+        bot_id: int,
+        user_id: int,
         bot,
     ):
+
 
         db_bot = self.get_bot(
             db,
@@ -96,9 +120,11 @@ class BotService(BaseService):
 
 
         if not db_bot:
+
             raise ValueError(
                 "Bot not found"
             )
+
 
 
         values = bot.model_dump(
@@ -106,13 +132,15 @@ class BotService(BaseService):
         )
 
 
-        for key,value in values.items():
+
+        for key, value in values.items():
 
             setattr(
                 db_bot,
                 key,
                 value
             )
+
 
 
         return self.update(
@@ -128,9 +156,9 @@ class BotService(BaseService):
 
     def delete_bot(
         self,
-        db:Session,
-        bot_id:int,
-        user_id:int,
+        db: Session,
+        bot_id: int,
+        user_id: int,
     ):
 
 
@@ -142,17 +170,19 @@ class BotService(BaseService):
 
 
         if not db_bot:
+
             raise ValueError(
                 "Bot not found"
             )
 
 
-        # stop runtime engine first
-        if db_bot.status == "running":
+
+        if db_bot.status == "RUNNING":
 
             bot_manager.stop(
                 bot_id
             )
+
 
 
         self.delete(
@@ -167,9 +197,8 @@ class BotService(BaseService):
 
 
         return {
-            "message":"Bot deleted"
+            "message": "Bot deleted"
         }
-
 
 
 
@@ -179,9 +208,9 @@ class BotService(BaseService):
 
     def start_bot(
         self,
-        db:Session,
-        bot_id:int,
-        user_id:int,
+        db: Session,
+        bot_id: int,
+        user_id: int,
     ):
 
 
@@ -192,10 +221,13 @@ class BotService(BaseService):
         )
 
 
+
         if not db_bot:
+
             raise ValueError(
                 "Bot not found"
             )
+
 
 
         if not db_bot.enabled:
@@ -205,31 +237,34 @@ class BotService(BaseService):
             )
 
 
-        if db_bot.status == "running":
+
+        if db_bot.status == "RUNNING":
 
             return {
-                "status":"already_running",
-                "bot_id":bot_id
+                "status": "already_running",
+                "bot_id": bot_id
             }
 
 
 
         try:
 
-            # update database
 
-            db_bot.status="running"
+            db_bot.status = "RUNNING"
+
 
             db.commit()
-            db.refresh(db_bot)
+
+            db.refresh(
+                db_bot
+            )
 
 
-
-            # start real trading thread
 
             result = bot_manager.start(
                 db_bot
             )
+
 
 
             logger.info(
@@ -237,10 +272,15 @@ class BotService(BaseService):
             )
 
 
+
             return {
-                "database":"running",
-                "runtime":result
+
+                "database": "RUNNING",
+
+                "runtime": result
+
             }
+
 
 
         except Exception as e:
@@ -249,9 +289,10 @@ class BotService(BaseService):
             db.rollback()
 
 
-            db_bot.status="stopped"
+            db_bot.status="STOPPED"
 
             db.commit()
+
 
 
             logger.error(
@@ -263,14 +304,64 @@ class BotService(BaseService):
 
 
 
-
     # ==================================================
     # STOP BOT
     # ==================================================
 
     def stop_bot(
         self,
-        db:Session,
+        db: Session,
+        bot_id: int,
+        user_id: int,
+    ):
+
+
+        db_bot = self.get_bot(
+            db,
+            bot_id,
+            user_id
+        )
+
+
+
+        if not db_bot:
+
+            raise ValueError(
+                "Bot not found"
+            )
+
+
+
+        bot_manager.stop(
+            bot_id
+        )
+
+
+
+        db_bot.status="STOPPED"
+
+
+
+        logger.info(
+            f"BOT STOPPED {db_bot.symbol}"
+        )
+
+
+
+        return self.update(
+            db,
+            db_bot
+        )
+
+
+
+    # ==================================================
+    # RESTART BOT
+    # ==================================================
+
+    def restart_bot(
+        self,
+        db: Session,
         bot_id:int,
         user_id:int,
     ):
@@ -283,58 +374,13 @@ class BotService(BaseService):
         )
 
 
+
         if not db_bot:
+
             raise ValueError(
                 "Bot not found"
             )
 
-
-        # stop trading thread
-
-        bot_manager.stop(
-            bot_id
-        )
-
-
-        db_bot.status="stopped"
-
-
-        logger.info(
-            f"BOT STOPPED {db_bot.symbol}"
-        )
-
-
-        return self.update(
-            db,
-            db_bot
-        )
-
-
-
-
-    # ==================================================
-    # RESTART BOT
-    # ==================================================
-
-    def restart_bot(
-        self,
-        db:Session,
-        bot_id:int,
-        user_id:int,
-    ):
-
-
-        db_bot=self.get_bot(
-            db,
-            bot_id,
-            user_id
-        )
-
-
-        if not db_bot:
-            raise ValueError(
-                "Bot not found"
-            )
 
 
         bot_manager.restart(
@@ -342,14 +388,15 @@ class BotService(BaseService):
         )
 
 
-        db_bot.status="running"
+
+        db_bot.status="RUNNING"
+
 
 
         return self.update(
             db,
             db_bot
         )
-
 
 
 
@@ -359,7 +406,7 @@ class BotService(BaseService):
 
     def enable_bot(
         self,
-        db:Session,
+        db: Session,
         bot_id:int,
         user_id:int,
     ):
@@ -373,19 +420,21 @@ class BotService(BaseService):
 
 
         if not db_bot:
+
             raise ValueError(
                 "Bot not found"
             )
 
 
+
         db_bot.enabled=True
+
 
 
         return self.update(
             db,
             db_bot
         )
-
 
 
 
@@ -395,7 +444,7 @@ class BotService(BaseService):
 
     def disable_bot(
         self,
-        db:Session,
+        db: Session,
         bot_id:int,
         user_id:int,
     ):
@@ -408,31 +457,35 @@ class BotService(BaseService):
         )
 
 
+
         if not db_bot:
+
             raise ValueError(
                 "Bot not found"
             )
 
 
 
-        if db_bot.status=="running":
+        if db_bot.status=="RUNNING":
+
 
             bot_manager.stop(
                 bot_id
             )
 
-            db_bot.status="stopped"
+
+            db_bot.status="STOPPED"
 
 
 
         db_bot.enabled=False
 
 
+
         return self.update(
             db,
             db_bot
         )
-
 
 
 

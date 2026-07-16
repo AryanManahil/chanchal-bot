@@ -1,6 +1,8 @@
 from loguru import logger
 import pandas as pd
 
+from app.indicators.ema import EMAIndicator
+from app.indicators.rsi import RSIIndicator
 from app.strategies.base import BaseStrategy
 
 
@@ -8,15 +10,15 @@ class EMARsiStrategy(BaseStrategy):
     """
     EMA Cross + RSI Confirmation
 
-    BUY:
-        EMA20 crosses above EMA50
-        RSI >= 55
+    BUY
+        EMA Fast crosses above EMA Slow
+        RSI >= buy_rsi
 
-    SELL:
-        EMA20 crosses below EMA50
-        RSI <= 45
+    SELL
+        EMA Fast crosses below EMA Slow
+        RSI <= sell_rsi
 
-    Returns:
+    Returns
         BUY
         SELL
         HOLD
@@ -36,42 +38,6 @@ class EMARsiStrategy(BaseStrategy):
         self.buy_rsi = buy_rsi
         self.sell_rsi = sell_rsi
 
-    # ==========================================
-    # RSI
-    # ==========================================
-
-    def calculate_rsi(
-        self,
-        df: pd.DataFrame,
-    ) -> pd.Series:
-
-        delta = df["close"].diff()
-
-        gain = delta.where(delta > 0, 0)
-
-        loss = -delta.where(delta < 0, 0)
-
-        avg_gain = gain.rolling(
-            self.rsi_period
-        ).mean()
-
-        avg_loss = loss.rolling(
-            self.rsi_period
-        ).mean()
-
-        rs = avg_gain / avg_loss.replace(
-            0,
-            0.000001,
-        )
-
-        return 100 - (
-            100 / (1 + rs)
-        )
-
-    # ==========================================
-    # SIGNAL
-    # ==========================================
-
     def generate_signal(
         self,
         df: pd.DataFrame,
@@ -80,30 +46,29 @@ class EMARsiStrategy(BaseStrategy):
         if df is None:
             return "HOLD"
 
-        if len(df) < self.ema_slow + self.rsi_period:
+        if len(df) < self.ema_slow + self.rsi_period + 2:
             return "HOLD"
 
         data = df.copy()
 
-        data["ema_fast"] = (
-            data["close"]
-            .ewm(
-                span=self.ema_fast,
-                adjust=False,
-            )
-            .mean()
+        # ==========================================
+        # INDICATORS
+        # ==========================================
+
+        data["ema_fast"] = EMAIndicator.calculate(
+            data["close"],
+            self.ema_fast,
         )
 
-        data["ema_slow"] = (
-            data["close"]
-            .ewm(
-                span=self.ema_slow,
-                adjust=False,
-            )
-            .mean()
+        data["ema_slow"] = EMAIndicator.calculate(
+            data["close"],
+            self.ema_slow,
         )
 
-        data["rsi"] = self.calculate_rsi(data)
+        data["rsi"] = RSIIndicator.calculate(
+            data["close"],
+            self.rsi_period,
+        )
 
         prev = data.iloc[-2]
         curr = data.iloc[-1]
@@ -118,26 +83,28 @@ class EMARsiStrategy(BaseStrategy):
             f"RSI={curr['rsi']:.2f}"
         )
 
+        # ==========================================
+        # BUY
+        # ==========================================
+
         bullish_cross = (
             prev["ema_fast"] <= prev["ema_slow"]
             and curr["ema_fast"] > curr["ema_slow"]
         )
+
+        if bullish_cross and curr["rsi"] >= self.buy_rsi:
+            return "BUY"
+
+        # ==========================================
+        # SELL
+        # ==========================================
 
         bearish_cross = (
             prev["ema_fast"] >= prev["ema_slow"]
             and curr["ema_fast"] < curr["ema_slow"]
         )
 
-        if (
-            bullish_cross
-            and curr["rsi"] >= self.buy_rsi
-        ):
-            return "BUY"
-
-        if (
-            bearish_cross
-            and curr["rsi"] <= self.sell_rsi
-        ):
+        if bearish_cross and curr["rsi"] <= self.sell_rsi:
             return "SELL"
 
         return "HOLD"

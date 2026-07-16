@@ -1,6 +1,13 @@
-import { Form, Input, Select } from "antd";
-import type { FormInstance } from "antd";
 import { useEffect } from "react";
+import type { FormInstance } from "antd";
+import {
+    Checkbox,
+    Divider,
+    Form,
+    Input,
+    InputNumber,
+    Select,
+} from "antd";
 
 const { Option } = Select;
 
@@ -8,7 +15,9 @@ export type BotFormValues = {
     name: string;
     symbol: string;
     timeframe: string;
-    strategy: string;
+
+    indicators: string[];
+    confirmation_required: number;
 };
 
 interface BotFormProps {
@@ -25,6 +34,11 @@ const BotForm = ({
             form.setFieldsValue(initialValues);
         } else {
             form.resetFields();
+
+            form.setFieldsValue({
+                confirmation_required: 2,
+                indicators: ["EMA", "RSI"],
+            });
         }
     }, [form, initialValues]);
 
@@ -33,6 +47,10 @@ const BotForm = ({
             form={form}
             layout="vertical"
         >
+            {/* =======================================
+                BOT NAME
+            ======================================== */}
+
             <Form.Item
                 label="Bot Name"
                 name="name"
@@ -43,8 +61,12 @@ const BotForm = ({
                     },
                 ]}
             >
-                <Input placeholder="Scalping Bot" />
+                <Input placeholder="Gold Scalper" />
             </Form.Item>
+
+            {/* =======================================
+                SYMBOL
+            ======================================== */}
 
             <Form.Item
                 label="Symbol"
@@ -60,11 +82,14 @@ const BotForm = ({
                     <Option value="EURUSD">EURUSD</Option>
                     <Option value="GBPUSD">GBPUSD</Option>
                     <Option value="USDJPY">USDJPY</Option>
-                    <Option value="XAUUSD">XAUUSD</Option>
-                    <Option value="BTCUSD">GOLD</Option>
+                    <Option value="XAUUSD">XAUUSD (Gold)</Option>
                     <Option value="BTCUSD">BTCUSD</Option>
                 </Select>
             </Form.Item>
+
+            {/* =======================================
+                TIMEFRAME
+            ======================================== */}
 
             <Form.Item
                 label="Timeframe"
@@ -87,27 +112,94 @@ const BotForm = ({
                 </Select>
             </Form.Item>
 
+            {/* =======================================
+                INDICATORS
+            ======================================== */}
+
             <Form.Item
-                label="Strategy"
-                name="strategy"
+                label="Indicators"
+                name="indicators"
                 rules={[
                     {
                         required: true,
-                        message: "Please select strategy",
+                        type: "array",
+                        min: 1,
+                        message:
+                            "Please select at least one indicator",
                     },
                 ]}
             >
-                <Select placeholder="Select Strategy">
-                    <Option value="EMA_RSI">
-                        EMA + RSI
-                    </Option>
+                <Checkbox.Group style={{ width: "100%" }}>
 
-                    <Option value="EMA_CROSS">
-                        EMA Cross
-                    </Option>
+                    <Divider orientation="left">
+                        Trend
+                    </Divider>
 
-                </Select>
+                    <Checkbox value="EMA">
+                        EMA
+                    </Checkbox>
+
+                    <Checkbox value="MACD">
+                        MACD
+                    </Checkbox>
+
+                    <Checkbox value="ADX">
+                        ADX
+                    </Checkbox>
+
+                    <Divider orientation="left">
+                        Momentum
+                    </Divider>
+
+                    <Checkbox value="RSI">
+                        RSI
+                    </Checkbox>
+
+                    <Divider orientation="left">
+                        Volatility
+                    </Divider>
+
+                    <Checkbox value="ATR">
+                        ATR
+                    </Checkbox>
+
+                    <Checkbox value="SUPERTREND">
+                        SuperTrend
+                    </Checkbox>
+
+                    <Divider orientation="left">
+                        Structure
+                    </Divider>
+
+                    <Checkbox value="SUPPORT_RESISTANCE">
+                        Support / Resistance
+                    </Checkbox>
+
+                </Checkbox.Group>
             </Form.Item>
+
+            {/* =======================================
+                CONFIRMATION
+            ======================================== */}
+
+            <Form.Item
+                label="Minimum Confirmation Signals"
+                name="confirmation_required"
+                rules={[
+                    {
+                        required: true,
+                        message:
+                            "Please select confirmation count",
+                    },
+                ]}
+            >
+                <InputNumber
+                    min={1}
+                    max={7}
+                    style={{ width: "100%" }}
+                />
+            </Form.Item>
+
         </Form>
     );
 };
