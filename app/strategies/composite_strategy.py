@@ -3,152 +3,81 @@ from loguru import logger
 from app.indicators.indicator_factory import IndicatorFactory
 
 
-
 class CompositeStrategy:
-
 
     def __init__(
         self,
-        indicators:list[str],
-        confirmation_required:int=1,
+        indicators: list[str],
+        confirmation_required: int = 1,
     ):
 
         self.indicators = [
-            x.upper()
-            for x in indicators
+            indicator.upper()
+            for indicator in indicators
         ]
 
-        self.confirmation_required = (
-            confirmation_required
+        self.confirmation_required = max(
+            1,
+            confirmation_required,
         )
 
-
-
-    # =====================================
-    # SIGNAL GENERATOR
-    # =====================================
+    # ==================================================
+    # GENERATE SIGNAL
+    # ==================================================
 
     def generate_signal(
         self,
-        df
+        df,
     ):
-
 
         votes = []
 
-
         for indicator in self.indicators:
 
-
-            signal = (
-                self._run_indicator(
-                    indicator,
-                    df
-                )
+            signal = self._run_indicator(
+                indicator,
+                df,
             )
 
-
-            if signal:
-
+            if signal in ("BUY", "SELL"):
                 votes.append(signal)
 
-
-
         logger.debug(
-            f"Indicator votes {votes}"
+            f"Indicator votes: {votes}"
         )
 
+        buy_votes = votes.count("BUY")
+        sell_votes = votes.count("SELL")
 
-
-        buy_count = votes.count(
-            "BUY"
-        )
-
-        sell_count = votes.count(
-            "SELL"
-        )
-
-
-
-        if buy_count >= self.confirmation_required:
-
+        if buy_votes >= self.confirmation_required:
             return "BUY"
 
-
-
-        if sell_count >= self.confirmation_required:
-
+        if sell_votes >= self.confirmation_required:
             return "SELL"
-
-
 
         return "HOLD"
 
-
-
-
-
-    # =====================================
-    # INDICATOR ROUTER
-    # =====================================
+    # ==================================================
+    # RUN SINGLE INDICATOR
+    # ==================================================
 
     def _run_indicator(
         self,
-        indicator,
-        df
+        indicator: str,
+        df,
     ):
 
+        try:
 
-
-        if indicator == "EMA":
-
-            return (
-                IndicatorFactory
-                .ema_signal(df)
+            return IndicatorFactory.signal(
+                indicator,
+                df,
             )
 
+        except Exception as ex:
 
-        if indicator == "RSI":
-
-            return (
-                IndicatorFactory
-                .rsi_signal(df)
+            logger.exception(
+                f"{indicator} failed: {ex}"
             )
 
-
-
-        if indicator == "MACD":
-
-            return (
-                IndicatorFactory
-                .macd_signal(df)
-            )
-
-
-
-        if indicator == "SUPERTREND":
-
-            return (
-                IndicatorFactory
-                .supertrend_signal(df)
-            )
-
-
-
-        if indicator == "ADX":
-
-            return (
-                IndicatorFactory
-                .adx_signal(df)
-            )
-
-
-        if indicator == "ATR":
-
-            return (
-                IndicatorFactory
-                .atr_signal(df)
-            )
-
-
-        return None
+            return None

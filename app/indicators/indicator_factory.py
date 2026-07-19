@@ -4,6 +4,7 @@ from app.indicators.macd import MACDIndicator
 from app.indicators.atr import ATRIndicator
 from app.indicators.adx import ADXIndicator
 from app.indicators.supertrend import SuperTrendIndicator
+from app.indicators.support_resistance import SupportResistanceIndicator
 
 
 class IndicatorFactory:
@@ -15,114 +16,86 @@ class IndicatorFactory:
         "ATR": ATRIndicator,
         "ADX": ADXIndicator,
         "SUPERTREND": SuperTrendIndicator,
+        "SUPPORT_RESISTANCE": SupportResistanceIndicator,
     }
 
     # ==================================================
-    # Generic Factory
+    # GET INDICATOR CLASS
     # ==================================================
 
     @classmethod
-    def create(cls, name: str):
+    def create(
+        cls,
+        name: str,
+    ):
 
-        indicator = cls._registry.get(name.upper())
+        if not name:
+            raise ValueError("Indicator name is required.")
+
+        indicator = cls._registry.get(
+            name.upper()
+        )
 
         if indicator is None:
-            raise ValueError(f"Indicator '{name}' not found.")
+            raise ValueError(
+                f"Indicator '{name}' not found."
+            )
 
         return indicator
 
     # ==================================================
-    # EMA
+    # GENERATE SIGNAL
     # ==================================================
 
     @classmethod
-    def ema(
+    def signal(
         cls,
+        name: str,
         df,
-        period=20,
     ):
-        return cls.create("EMA").calculate(
+
+        indicator = cls.create(name)
+
+        if not hasattr(indicator, "signal"):
+            raise AttributeError(
+                f"{indicator.__name__} does not implement signal()."
+            )
+
+        return indicator.signal(df)
+
+    # ==================================================
+    # CALCULATE RAW INDICATOR
+    # ==================================================
+
+    @classmethod
+    def calculate(
+        cls,
+        name: str,
+        df,
+        *args,
+        **kwargs,
+    ):
+
+        indicator = cls.create(name)
+
+        if not hasattr(indicator, "calculate"):
+            raise AttributeError(
+                f"{indicator.__name__} does not implement calculate()."
+            )
+
+        return indicator.calculate(
             df,
-            period,
+            *args,
+            **kwargs,
         )
 
     # ==================================================
-    # RSI
+    # AVAILABLE INDICATORS
     # ==================================================
 
     @classmethod
-    def rsi(
-        cls,
-        df,
-        period=14,
-    ):
-        return cls.create("RSI").calculate(
-            df,
-            period,
-        )
+    def available(cls):
 
-    # ==================================================
-    # MACD
-    # ==================================================
-
-    @classmethod
-    def macd(
-        cls,
-        df,
-        fast_period=12,
-        slow_period=26,
-        signal_period=9,
-    ):
-        return cls.create("MACD").calculate(
-            df,
-            fast_period,
-            slow_period,
-            signal_period,
-        )
-
-    # ==================================================
-    # ATR
-    # ==================================================
-
-    @classmethod
-    def atr(
-        cls,
-        df,
-        period=14,
-    ):
-        return cls.create("ATR").calculate(
-            df,
-            period,
-        )
-
-    # ==================================================
-    # ADX
-    # ==================================================
-
-    @classmethod
-    def adx(
-        cls,
-        df,
-        period=14,
-    ):
-        return cls.create("ADX").calculate(
-            df,
-            period,
-        )
-
-    # ==================================================
-    # SUPERTREND
-    # ==================================================
-
-    @classmethod
-    def supertrend(
-        cls,
-        df,
-        period=10,
-        multiplier=3.0,
-    ):
-        return cls.create("SUPERTREND").calculate(
-            df,
-            period,
-            multiplier,
+        return sorted(
+            cls._registry.keys()
         )

@@ -13,34 +13,29 @@ class TradingService:
         self.market = MarketData()
         self.magic_number = 2026001
 
-
     # =====================================================
     # PLACE ORDER
     # =====================================================
 
     def place_order(
-        self,
-        symbol: str,
-        signal: str,
-        lot: float,
-        sl_pips: float = 30,
-        tp_pips: float = 60,
+            self,
+            symbol: str,
+            signal: str,
+            lot: float,
+            sl_pips: float = 30,
+            tp_pips: float = 60,
     ):
-
 
         # -------------------------------
         # MT5 CONNECTION
         # -------------------------------
 
         if mt5.account_info() is None:
-
             logger.error(
                 f"MT5 unavailable {mt5.last_error()}"
             )
 
             return None
-
-
 
         # -------------------------------
         # SYMBOL MAP
@@ -52,57 +47,54 @@ class TradingService:
             symbol
         )
 
-
         if original != symbol:
-
             logger.info(
                 f"{original} -> {symbol}"
             )
 
-
-
         info = mt5.symbol_info(symbol)
 
+        logger.info(
+            f"""
+        ===== SYMBOL INFO =====
+        Symbol        : {symbol}
+        Trade Mode    : {info.trade_mode}
+        Exec Mode     : {info.trade_exemode}
+        Filling Mode  : {info.filling_mode}
+        Order Mode    : {info.order_mode}
+        =======================
+        """
+        )
 
         if info is None:
-
             logger.error(
                 f"Symbol missing {symbol}"
             )
 
             return None
 
-
-
         if not info.visible:
 
             if not mt5.symbol_select(
-                symbol,
-                True
+                    symbol,
+                    True
             ):
-
                 logger.error(
                     "Cannot enable symbol"
                 )
 
                 return None
 
-
-
         tick = mt5.symbol_info_tick(
             symbol
         )
 
-
         if tick is None:
-
             logger.error(
                 "No tick"
             )
 
             return None
-
-
 
         # -------------------------------
         # PRICE
@@ -111,14 +103,13 @@ class TradingService:
         digits = info.digits
         point = info.point
 
-
-        if signal.upper()=="BUY":
+        if signal.upper() == "BUY":
 
             order_type = mt5.ORDER_TYPE_BUY
             price = tick.ask
 
 
-        elif signal.upper()=="SELL":
+        elif signal.upper() == "SELL":
 
             order_type = mt5.ORDER_TYPE_SELL
             price = tick.bid
@@ -128,23 +119,18 @@ class TradingService:
 
             return None
 
-
-
         # -------------------------------
         # SMART STOP DISTANCE
         # -------------------------------
 
-
         # Broker minimum
         stops = info.trade_stops_level * point
-
 
         # Safety distance
         minimum_distance = max(
             stops,
             point * 100
         )
-
 
         logger.info(
             f"""
@@ -162,8 +148,6 @@ Final distance:
 {minimum_distance}
 """
         )
-
-
 
         # -------------------------------
         # CREATE SL TP
@@ -212,202 +196,138 @@ Final distance:
         sl = round(sl, digits)
         tp = round(tp, digits)
 
-
         # -------------------------------
         # LOT
         # -------------------------------
-
 
         lot = max(
             info.volume_min,
             lot
         )
 
-
         lot = min(
             info.volume_max,
             lot
         )
-
 
         lot = round(
             lot,
             2
         )
 
-
-
         # -------------------------------
         # FILLING MODE
         # -------------------------------
 
+        supported_mode = info.filling_mode
 
-        filling_modes = [
-            mt5.ORDER_FILLING_IOC,
-            mt5.ORDER_FILLING_FOK,
-            mt5.ORDER_FILLING_RETURN,
-        ]
+        logger.info(
+            f"""
+        FILLING MODE
 
+        Symbol:
+        {symbol}
 
-        filling = None
+        Broker Mode:
+        {supported_mode}
+        """
+        )
 
+        if supported_mode == mt5.ORDER_FILLING_FOK:
 
-        for mode in filling_modes:
+            filling = mt5.ORDER_FILLING_FOK
 
-            request_test = {
+        elif supported_mode == mt5.ORDER_FILLING_IOC:
 
-                "action":
-                    mt5.TRADE_ACTION_DEAL,
+            filling = mt5.ORDER_FILLING_IOC
 
-                "symbol":
-                    symbol,
-
-                "volume":
-                    lot,
-
-                "type":
-                    order_type,
-
-                "price":
-                    price,
-
-                "sl":
-                    sl,
-
-                "tp":
-                    tp,
-
-                "deviation":
-                    50,
-
-                "magic":
-                    self.magic_number,
-
-                "comment":
-                    "Chanchal Forex Bot",
-
-                "type_time":
-                    mt5.ORDER_TIME_GTC,
-
-                "type_filling":
-                    mode,
-            }
-
-
-            check = mt5.order_check(
-                request_test
-            )
-
-
-            if check and check.retcode == 0:
-
-                filling = mode
-                break
-
-
-
-        if filling is None:
-
-            logger.error(
-                "No supported filling mode"
-            )
+        elif supported_mode == mt5.ORDER_FILLING_RETURN:
 
             filling = mt5.ORDER_FILLING_RETURN
 
+        else:
 
+            logger.warning(
+                f"""
+        Unknown broker filling mode:
+        {supported_mode}
 
+        Using IOC as fallback.
+        """
+            )
+
+            filling = mt5.ORDER_FILLING_IOC
+
+        logger.info(
+            f"Using filling mode: {filling}"
+        )
 
         # -------------------------------
         # FINAL REQUEST
         # -------------------------------
 
-
         request = {
-
 
             "action":
                 mt5.TRADE_ACTION_DEAL,
 
-
             "symbol":
                 symbol,
-
 
             "volume":
                 lot,
 
-
             "type":
                 order_type,
-
 
             "price":
                 price,
 
-
             "sl":
                 sl,
-
 
             "tp":
                 tp,
 
-
             "deviation":
                 50,
-
 
             "magic":
                 self.magic_number,
 
-
             "comment":
                 "Chanchal Forex Bot",
 
-
             "type_time":
                 mt5.ORDER_TIME_GTC,
-
 
             "type_filling":
                 filling,
 
         }
 
-
-
         logger.info(
             request
         )
-
-
 
         # -------------------------------
         # SEND
         # -------------------------------
 
-
         result = mt5.order_send(
             request
         )
 
-
         if result is None:
-
             logger.error(
                 mt5.last_error()
             )
 
             return None
 
-
-
         data = result._asdict()
 
-
-
         if result.retcode == mt5.TRADE_RETCODE_DONE:
-
 
             logger.success(
                 f"""
@@ -430,7 +350,6 @@ Ticket:
 
         else:
 
-
             logger.error(
                 f"""
 TRADE FAILED
@@ -443,6 +362,5 @@ Message:
 
 """
             )
-
 
         return data

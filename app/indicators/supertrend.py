@@ -3,13 +3,20 @@ import pandas as pd
 
 class SuperTrendIndicator:
 
+    PERIOD = 10
+    MULTIPLIER = 3.0
+
     def __init__(
         self,
-        period: int = 10,
-        multiplier: float = 3.0,
+        period: int = PERIOD,
+        multiplier: float = MULTIPLIER,
     ):
         self.period = period
         self.multiplier = multiplier
+
+    # ==========================================
+    # CALCULATE
+    # ==========================================
 
     def calculate(
         self,
@@ -21,10 +28,6 @@ class SuperTrendIndicator:
         high = data["high"]
         low = data["low"]
         close = data["close"]
-
-        # -----------------------------
-        # True Range
-        # -----------------------------
 
         tr1 = high - low
         tr2 = (high - close.shift()).abs()
@@ -39,10 +42,6 @@ class SuperTrendIndicator:
             self.period
         ).mean()
 
-        # -----------------------------
-        # Bands
-        # -----------------------------
-
         hl2 = (high + low) / 2
 
         upperband = hl2 + self.multiplier * atr
@@ -53,6 +52,9 @@ class SuperTrendIndicator:
 
         supertrend = pd.Series(index=data.index, dtype=float)
         direction = pd.Series(index=data.index, dtype=int)
+
+        direction.iloc[0] = 1
+        supertrend.iloc[0] = lowerband.iloc[0]
 
         for i in range(1, len(data)):
 
@@ -72,12 +74,7 @@ class SuperTrendIndicator:
             else:
                 final_lower.iloc[i] = final_lower.iloc[i - 1]
 
-            if i == 1:
-                direction.iloc[i] = 1
-            elif (
-                supertrend.iloc[i - 1]
-                == final_upper.iloc[i - 1]
-            ):
+            if supertrend.iloc[i - 1] == final_upper.iloc[i - 1]:
                 direction.iloc[i] = (
                     -1
                     if close.iloc[i] < final_upper.iloc[i]
@@ -100,3 +97,33 @@ class SuperTrendIndicator:
         data["supertrend_direction"] = direction
 
         return data
+
+    # ==========================================
+    # SIGNAL
+    # ==========================================
+
+    @classmethod
+    def signal(
+        cls,
+        df: pd.DataFrame,
+    ) -> str:
+
+        if len(df) < cls.PERIOD + 5:
+            return "HOLD"
+
+        indicator = cls()
+
+        data = indicator.calculate(df)
+
+        prev = data["supertrend_direction"].iloc[-2]
+        curr = data["supertrend_direction"].iloc[-1]
+
+        # Trend changed from DOWN → UP
+        if prev == -1 and curr == 1:
+            return "BUY"
+
+        # Trend changed from UP → DOWN
+        if prev == 1 and curr == -1:
+            return "SELL"
+
+        return "HOLD"

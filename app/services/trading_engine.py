@@ -342,17 +342,15 @@ SIGNAL : {signal}
                 )
             )
 
-
-            if not order:
-
+            if (
+                    not order
+                    or order.get("retcode") != mt5.TRADE_RETCODE_DONE
+            ):
                 return {
-
-                    "status":
-                    "order_failed"
-
+                    "status": "order_failed",
+                    "retcode": order.get("retcode") if order else None,
+                    "comment": order.get("comment") if order else None,
                 }
-
-
 
             # ==================================
             # MEMORY
@@ -363,8 +361,6 @@ SIGNAL : {signal}
             self.last_trade_time[symbol] = (
                 datetime.now(timezone.utc)
             )
-
-
 
             return {
 
@@ -390,9 +386,6 @@ SIGNAL : {signal}
                 order
 
             }
-
-
-
         except Exception as e:
 
             logger.exception(
@@ -413,8 +406,6 @@ SIGNAL : {signal}
         finally:
 
             db.close()
-
-
 
     # =====================================================
     # TIMEFRAME

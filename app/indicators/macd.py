@@ -3,12 +3,20 @@ import pandas as pd
 
 class MACDIndicator:
 
+    FAST = 12
+    SLOW = 26
+    SIGNAL = 9
+
+    # ==========================================
+    # CALCULATE MACD
+    # ==========================================
+
     @staticmethod
     def calculate(
         df: pd.DataFrame,
-        fast=12,
-        slow=26,
-        signal=9,
+        fast: int = FAST,
+        slow: int = SLOW,
+        signal: int = SIGNAL,
     ):
 
         ema_fast = (
@@ -34,3 +42,34 @@ class MACDIndicator:
         histogram = macd - signal_line
 
         return macd, signal_line, histogram
+
+    # ==========================================
+    # SIGNAL
+    # ==========================================
+
+    @classmethod
+    def signal(
+        cls,
+        df: pd.DataFrame,
+    ) -> str:
+
+        if len(df) < cls.SLOW + cls.SIGNAL:
+            return "HOLD"
+
+        macd, signal_line, _ = cls.calculate(df)
+
+        prev_macd = macd.iloc[-2]
+        curr_macd = macd.iloc[-1]
+
+        prev_signal = signal_line.iloc[-2]
+        curr_signal = signal_line.iloc[-1]
+
+        # Bullish crossover
+        if prev_macd <= prev_signal and curr_macd > curr_signal:
+            return "BUY"
+
+        # Bearish crossover
+        if prev_macd >= prev_signal and curr_macd < curr_signal:
+            return "SELL"
+
+        return "HOLD"
