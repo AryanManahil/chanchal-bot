@@ -24,35 +24,23 @@ class IndicatorFactory:
     # ==================================================
 
     @classmethod
-    def create(
-        cls,
-        name: str,
-    ):
+    def create(cls, name: str):
 
         if not name:
             raise ValueError("Indicator name is required.")
 
-        indicator = cls._registry.get(
-            name.upper()
-        )
+        indicator = cls._registry.get(name.upper())
 
         if indicator is None:
             raise ValueError(
-                f"Indicator '{name}' not found."
+                f"Indicator '{name}' not found. "
+                f"Available: {', '.join(cls.available())}"
             )
 
         return indicator
 
-    # ==================================================
-    # GENERATE SIGNAL
-    # ==================================================
-
     @classmethod
-    def signal(
-        cls,
-        name: str,
-        df,
-    ):
+    def signal(cls, name: str, df, timeframe=None):
 
         indicator = cls.create(name)
 
@@ -61,10 +49,15 @@ class IndicatorFactory:
                 f"{indicator.__name__} does not implement signal()."
             )
 
-        return indicator.signal(df)
+        if name.upper() in {"ADX", "ATR"}:
+            return indicator.signal(
+                df,
+                timeframe=timeframe,
+            )
 
+        return indicator.signal(df)
     # ==================================================
-    # CALCULATE RAW INDICATOR
+    # CALCULATE
     # ==================================================
 
     @classmethod
@@ -90,12 +83,42 @@ class IndicatorFactory:
         )
 
     # ==================================================
-    # AVAILABLE INDICATORS
+    # RAW VALUE
+    # ==================================================
+
+    @classmethod
+    def value(
+        cls,
+        name: str,
+        df,
+        *args,
+        **kwargs,
+    ):
+        """
+        Returns raw indicator output.
+
+        Examples
+        --------
+        EMA -> pd.Series
+        RSI -> pd.Series
+        ADX -> pd.Series
+        ATR -> pd.Series
+        MACD -> (macd, signal, histogram)
+        SUPPORT_RESISTANCE -> (support, resistance)
+        """
+
+        return cls.calculate(
+            name,
+            df,
+            *args,
+            **kwargs,
+        )
+
+    # ==================================================
+    # AVAILABLE
     # ==================================================
 
     @classmethod
     def available(cls):
 
-        return sorted(
-            cls._registry.keys()
-        )
+        return tuple(sorted(cls._registry.keys()))

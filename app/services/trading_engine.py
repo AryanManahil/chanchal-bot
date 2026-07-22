@@ -8,10 +8,14 @@ from app.models.bot import Bot
 
 from app.mt5.market import MarketData
 
-from app.risk.risk_manager import RiskManager
-
 from app.services.risk_service import risk_service
 from app.services.trading_service import TradingService
+
+from app.services.atr_service import atr_service
+
+from app.services.position_manager import position_manager
+
+from app.risk.risk_manager import RiskManager
 
 from app.strategies.strategy_factory import StrategyFactory
 
@@ -22,339 +26,239 @@ class TradingEngine:
 
         self.market = MarketData()
 
-        self.risk_manager = RiskManager()
-
         self.executor = TradingService()
 
-        self.last_signal = {}
+        self.risk_manager = RiskManager()
 
         self.last_trade_time = {}
 
+        self.last_signal = {}
 
     # =====================================================
-    # RUN BOT CYCLE
+    # MAIN CYCLE
     # =====================================================
 
     def run_cycle(
-        self,
-        bot_id: int
+            self,
+            bot_id: int
     ):
 
         db = SessionLocal()
 
         try:
 
-            # ==================================
-            # LOAD BOT
-            # ==================================
-
-            bot = (
-                db.query(Bot)
-                .filter(
-                    Bot.id == bot_id
-                )
-                .first()
+            bot = self._get_active_bot(
+                db,
+                bot_id,
             )
 
-
-            if not bot:
-
-                return {
-                    "status": "bot_not_found"
-                }
-
-
-            if not bot.enabled:
-
-                return {
-                    "status": "bot_disabled"
-                }
-
+            if isinstance(bot, dict):
+                return bot
 
             symbol = bot.symbol
 
+            # -----------------------------
+            # Risk
+            # -----------------------------
 
-
-            # ==================================
-            # RISK
-            # ==================================
-
-            risk = risk_service.get_active(
+            risk = self._get_user_risk(
                 db,
-                bot.user_id
+                bot.user_id,
             )
 
+            if isinstance(risk, dict):
+                return risk
 
-            if not risk:
+            # -----------------------------
+            # Market Data
+            # -----------------------------
 
-                return {
-                    "status": "risk_not_found"
-                }
-
-
-
-            # ==================================
-            # MARKET DATA
-            # ==================================
-
-            df = self.market.get_rates(
+            df = self._get_market_data(
                 symbol,
-                self._tf(
-                    bot.timeframe
-                ),
-                300
+                bot.timeframe,
             )
 
+            if isinstance(df, dict):
+                return df
 
-            if df is None or df.empty:
-
-                return {
-                    "status": "no_market_data"
-                }
-
-
-
-            # ==================================
+            # =====================================================
             # STRATEGY
-            # ==================================
-
-            indicators = (
-                bot.indicators
-                if bot.indicators
-                else []
-            )
-
+            # =====================================================
 
             strategy = StrategyFactory.create(
-                indicators=indicators,
-                confirmation_required=
-                    bot.confirmation_required or 1
+                indicators=bot.indicators or [],
+                confirmation_required=bot.confirmation_required or 1,
             )
-
 
             if strategy is None:
-
                 return {
-
-                    "status":
-                    "strategy_not_found",
-
-                    "indicators":
-                    indicators
-
+                    "status": "strategy_missing",
                 }
 
-
-
-            # ==================================
-            # SIGNAL
-            # ==================================
-
-            signal = (
-                strategy.generate_signal(df)
+            strategy_result = strategy.generate_signal(
+                df=df,
+                timeframe=bot.timeframe,
             )
 
+            trade_signal = strategy_result["signal"]
+            confidence = strategy_result["confidence"]
+            reason = strategy_result.get("reason")
 
             logger.info(
                 f"""
-==============================
-BOT : {bot.id}
-SYMBOL : {symbol}
-INDICATORS : {indicators}
-SIGNAL : {signal}
-==============================
+            =========================================
+            BOT ID      : {bot.id}
+
+            SYMBOL      : {symbol}
+
+            TIMEFRAME   : {bot.timeframe}
+
+            SIGNAL      : {trade_signal}
+
+            CONFIDENCE  : {confidence}%
+
+            RESULT
+            {strategy_result}
+
+            =========================================
+            """
+            )
+
+            if trade_signal == "HOLD":
+                logger.info(
+                    f"""
+            =========================================
+            NO TRADE
+
+            Reason      : {reason}
+
+            Confidence  : {confidence}%
+
+            Buy Score   : {strategy_result.get("buy_score")}
+
+            Sell Score  : {strategy_result.get("sell_score")}
+
+            =========================================
+            """
+                )
+
+                return {
+                    "status": "hold",
+                    "signal": strategy_result,
+                }
+            # -----------------------------
+            # Cooldown
+            # -----------------------------
+
+            if self._cooldown(
+                    symbol,
+                    risk.cooldown_seconds
+            ):
+                return {
+                    "status": "cooldown"
+                }
+
+            # =====================================================
+            # RISK VALIDATION
+            # =====================================================
+
+            trade_signal = strategy_result["signal"]
+
+            allowed, reason = risk_service.validate_trade(
+                signal=trade_signal,
+                symbol=symbol,
+                risk=risk,
+            )
+
+            if not allowed:
+                logger.info(
+                    f"""
+            =========================================
+            TRADE BLOCKED
+
+            Bot ID      : {bot.id}
+            Symbol      : {symbol}
+            Signal      : {trade_signal}
+            Reason      : {reason}
+
+            =========================================
+            """
+                )
+
+                return {
+                    "status": "blocked",
+                    "signal": strategy_result,
+                    "reason": reason,
+                }
+
+            # -----------------------------
+            # Existing Position
+            # -----------------------------
+
+            if position_manager.get_positions(
+                    symbol
+            ):
+                return {
+                    "status": "position_exists"
+                }
+
+            # -----------------------------
+            # ATR LEVELS
+            # -----------------------------
+
+            levels = atr_service.calculate(
+                df=df,
+                risk=risk
+            )
+
+            logger.info(
+                f"""
+ATR RESULT
+
+ATR:
+{levels.atr}
+
+SL:
+{levels.stop_loss}
+
+TP:
+{levels.take_profit}
+
 """
             )
 
-
-            if signal == "HOLD":
-
-                return {
-
-                    "status":
-                    "hold",
-
-                    "symbol":
-                    symbol,
-
-                    "signal":
-                    signal
-
-                }
-
-
-
-            # ==================================
-            # COOLDOWN
-            # ==================================
-
-            last_trade = (
-                self.last_trade_time
-                .get(symbol)
-            )
-
-
-            if last_trade:
-
-                elapsed = (
-                    datetime.now(timezone.utc)
-                    -
-                    last_trade
-                ).total_seconds()
-
-
-                if elapsed < risk.cooldown_seconds:
-
-                    return {
-
-                        "status":
-                        "cooldown",
-
-                        "remaining":
-                        int(
-                            risk.cooldown_seconds
-                            -
-                            elapsed
-                        )
-
-                    }
-
-
-
-            # ==================================
-            # RISK VALIDATION
-            # ==================================
-
-            allowed, reason = (
-                risk_service.validate_trade(
-                    signal=signal,
-                    symbol=symbol,
-                    risk=risk
-                )
-            )
-
-
-            if not allowed:
-
-                return {
-
-                    "status":
-                    "trade_blocked",
-
-                    "reason":
-                    reason
-
-                }
-
-
-
-            # ==================================
-            # ACCOUNT
-            # ==================================
+            # -----------------------------
+            # Lot
+            # -----------------------------
 
             account = (
                 self.risk_manager
                 .get_account_info()
             )
 
-
-            if not account:
-
-                return {
-
-                    "status":
-                    "account_unavailable"
-
-                }
-
-
-
-            # ==================================
-            # LOT SIZE
-            # ==================================
-
-            lot = (
-                self.risk_manager
-                .calculate_lot_size(
-                    balance=
-                    account["balance"],
-
-                    risk=risk
-                )
+            lot = risk_service.calculate_lot_size(
+                balance=account["balance"],
+                risk=risk,
+                stop_loss_distance=levels.stop_loss,
+                symbol=symbol,
             )
 
+            # -----------------------------
+            # Execute
+            # -----------------------------
 
-
-            # ==================================
-            # POSITION CHECK
-            # ==================================
-
-            if hasattr(
-                self.market,
-                "resolve_symbol"
-            ):
-
-                broker_symbol = (
-                    self.market.resolve_symbol(
-                        symbol
-                    )
-                )
-
-            else:
-
-                broker_symbol = (
-                    self.market._resolve_symbol(
-                        symbol
-                    )
-                )
-
-
-            positions = mt5.positions_get(
-                symbol=broker_symbol
+            order = self.executor.place_order(
+                symbol=symbol,
+                signal=signal,
+                lot=lot,
+                stop_loss=levels.stop_loss,
+                take_profit=levels.take_profit
             )
 
-
-            if positions:
-
+            if not order:
                 return {
-
-                    "status":
-                    "position_exists",
-
-                    "symbol":
-                    broker_symbol
-
+                    "status": "order_failed"
                 }
-
-
-
-            # ==================================
-            # EXECUTE ORDER
-            # ==================================
-
-            order = (
-                self.executor.place_order(
-                    symbol=symbol,
-                    signal=signal,
-                    lot=lot,
-                    sl_pips=risk.stop_loss_pips,
-                    tp_pips=risk.take_profit_pips
-                )
-            )
-
-            if (
-                    not order
-                    or order.get("retcode") != mt5.TRADE_RETCODE_DONE
-            ):
-                return {
-                    "status": "order_failed",
-                    "retcode": order.get("retcode") if order else None,
-                    "comment": order.get("comment") if order else None,
-                }
-
-            # ==================================
-            # MEMORY
-            # ==================================
 
             self.last_signal[symbol] = signal
 
@@ -365,69 +269,167 @@ SIGNAL : {signal}
             return {
 
                 "status":
-                "trade_executed",
-
-                "bot_id":
-                bot.id,
+                    "trade_executed",
 
                 "symbol":
-                symbol,
+                    symbol,
 
                 "signal":
-                signal,
-
-                "indicators":
-                indicators,
+                    signal,
 
                 "lot":
-                lot,
+                    lot,
 
                 "order":
-                order
+                    order
 
             }
         except Exception as e:
 
             logger.exception(
-                f"TradingEngine error Bot {bot_id}"
+                f"Engine error {e}"
             )
 
             return {
 
-                "status":
-                "error",
+                "status": "error",
 
-                "message":
-                str(e)
+                "message": str(e)
 
             }
-
-
         finally:
 
             db.close()
 
     # =====================================================
-    # TIMEFRAME
+    # HELPERS
     # =====================================================
+
+    def _load_bot(
+            self,
+            db,
+            bot_id
+    ):
+
+        return (
+            db.query(Bot)
+            .filter(
+                Bot.id == bot_id
+            )
+            .first()
+        )
+
+    def _get_active_bot(
+            self,
+            db,
+            bot_id,
+    ):
+
+        bot = (
+            db.query(Bot)
+            .filter(
+                Bot.id == bot_id
+            )
+            .first()
+        )
+
+        if bot is None:
+            return {
+                "status": "bot_not_found"
+            }
+
+        if not bot.enabled:
+            return {
+                "status": "disabled"
+            }
+
+        return bot
+
+    def _get_user_risk(
+            self,
+            db,
+            user_id,
+    ):
+
+        risk = risk_service.get_active(
+            db,
+            user_id,
+        )
+
+        if risk is None:
+            return {
+                "status": "risk_missing",
+                "reason": "No active risk profile found",
+            }
+
+        return risk
+
+    def _get_market_data(
+            self,
+            symbol,
+            timeframe,
+            bars=300,
+    ):
+
+        df = self.market.get_rates(
+            symbol,
+            self._tf(timeframe),
+            bars,
+        )
+
+        if df is None:
+            logger.warning(
+                f"No market data for {symbol}"
+            )
+
+            return {
+                "status": "no_market_data",
+                "symbol": symbol,
+            }
+
+        if df.empty:
+            logger.warning(
+                f"Empty market data for {symbol}"
+            )
+
+            return {
+                "status": "no_market_data",
+                "symbol": symbol,
+            }
+
+        return df
+
+    def _cooldown(
+            self,
+            symbol,
+            seconds
+    ):
+
+        last = self.last_trade_time.get(
+            symbol
+        )
+
+        if not last:
+            return False
+
+        elapsed = (
+                datetime.now(timezone.utc)
+                -
+                last
+        ).total_seconds()
+
+        return elapsed < seconds
 
     @staticmethod
     def _tf(tf):
 
         return {
-
             "M1": mt5.TIMEFRAME_M1,
-
             "M5": mt5.TIMEFRAME_M5,
-
             "M15": mt5.TIMEFRAME_M15,
-
             "M30": mt5.TIMEFRAME_M30,
-
             "H1": mt5.TIMEFRAME_H1,
-
             "H4": mt5.TIMEFRAME_H4,
-
             "D1": mt5.TIMEFRAME_D1,
 
         }.get(

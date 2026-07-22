@@ -3,54 +3,125 @@ import ta
 
 
 class ADXIndicator:
+    """
+    Average Directional Index (ADX)
+
+    Measures trend strength only.
+    """
 
     PERIOD = 14
-    TREND_THRESHOLD = 25
+
+    THRESHOLDS = {
+        "M5": 18,
+        "M15": 20,
+        "M30": 22,
+        "H1": 25,
+        "H4": 25,
+        "D1": 30,
+    }
+
+    DEFAULT_THRESHOLD = 20
 
     # ==========================================
-    # CALCULATE ADX
+    # CALCULATE
     # ==========================================
 
-    @staticmethod
+    @classmethod
     def calculate(
+        cls,
         df: pd.DataFrame,
-        period: int = PERIOD,
+        period: int | None = None,
     ) -> pd.Series:
 
+        period = period or cls.PERIOD
+
         return ta.trend.adx(
-            df["high"],
-            df["low"],
-            df["close"],
+            high=df["high"],
+            low=df["low"],
+            close=df["close"],
             window=period,
         )
 
     # ==========================================
-    # SIGNAL
+    # CURRENT VALUE
+    # ==========================================
+
+    @classmethod
+    def current(
+        cls,
+        df: pd.DataFrame,
+    ) -> float:
+
+        return float(
+            cls.calculate(df).iloc[-1]
+        )
+
+    # ==========================================
+    # THRESHOLD
+    # ==========================================
+
+    @classmethod
+    def threshold(
+        cls,
+        timeframe: str = "M15",
+    ) -> float:
+
+        return cls.THRESHOLDS.get(
+            timeframe.upper(),
+            cls.DEFAULT_THRESHOLD,
+        )
+
+    # ==========================================
+    # ANALYZE
+    # ==========================================
+
+    @classmethod
+    def analyze(
+        cls,
+        df: pd.DataFrame,
+        timeframe: str = "M15",
+    ) -> dict:
+
+        if len(df) < cls.PERIOD:
+
+            return {
+                "allowed": False,
+                "adx": 0.0,
+                "threshold": cls.threshold(timeframe),
+                "reason": "Not enough candles",
+            }
+
+        value = cls.current(df)
+
+        limit = cls.threshold(timeframe)
+
+        return {
+            "allowed": value >= limit,
+            "adx": round(value, 2),
+            "threshold": limit,
+            "reason": (
+                "Strong trend"
+                if value >= limit
+                else "Weak trend"
+            ),
+        }
+
+    # ==========================================
+    # BACKWARD COMPATIBILITY
     # ==========================================
 
     @classmethod
     def signal(
         cls,
         df: pd.DataFrame,
+        timeframe: str = "M15",
     ) -> str:
 
-        if len(df) < cls.PERIOD + 2:
-            return "HOLD"
-
-        adx = cls.calculate(df)
-
-        current_adx = adx.iloc[-1]
-
-        # Weak trend
-        if current_adx < cls.TREND_THRESHOLD:
-            return "HOLD"
-
-        # Strong trend:
-        # determine direction using price movement
-        if df["close"].iloc[-1] > df["close"].iloc[-2]:
-            return "BUY"
-
-        if df["close"].iloc[-1] < df["close"].iloc[-2]:
-            return "SELL"
-
-        return "HOLD"
+        return (
+            "TREND"
+            if cls.analyze(
+                df,
+                timeframe,
+            )["allowed"]
+            else "HOLD"
+        )

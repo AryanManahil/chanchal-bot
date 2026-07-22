@@ -5,8 +5,8 @@ class RSIIndicator:
 
     PERIOD = 14
 
-    OVERBOUGHT = 70
-    OVERSOLD = 30
+    BULLISH_LEVEL = 55
+    BEARISH_LEVEL = 45
 
     # ==========================================
     # CALCULATE RSI
@@ -40,20 +40,19 @@ class RSIIndicator:
         df: pd.DataFrame,
     ) -> str:
 
-        if len(df) < cls.PERIOD + 2:
+        if len(df) < cls.PERIOD:
             return "HOLD"
 
         rsi = cls.calculate(df)
 
-        prev = rsi.iloc[-2]
-        curr = rsi.iloc[-1]
+        current = rsi.iloc[-1]
 
-        # Oversold → BUY
-        if prev <= cls.OVERSOLD and curr > cls.OVERSOLD:
+        # Bullish Momentum
+        if current >= cls.BULLISH_LEVEL:
             return "BUY"
 
-        # Overbought → SELL
-        if prev >= cls.OVERBOUGHT and curr < cls.OVERBOUGHT:
+        # Bearish Momentum
+        if current <= cls.BEARISH_LEVEL:
             return "SELL"
 
         return "HOLD"

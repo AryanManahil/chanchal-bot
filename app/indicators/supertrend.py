@@ -104,8 +104,8 @@ class SuperTrendIndicator:
 
     @classmethod
     def signal(
-        cls,
-        df: pd.DataFrame,
+            cls,
+            df: pd.DataFrame,
     ) -> str:
 
         if len(df) < cls.PERIOD + 5:
@@ -115,15 +115,12 @@ class SuperTrendIndicator:
 
         data = indicator.calculate(df)
 
-        prev = data["supertrend_direction"].iloc[-2]
-        curr = data["supertrend_direction"].iloc[-1]
+        direction = data["supertrend_direction"].iloc[-1]
 
-        # Trend changed from DOWN → UP
-        if prev == -1 and curr == 1:
+        if direction == 1:
             return "BUY"
 
-        # Trend changed from UP → DOWN
-        if prev == 1 and curr == -1:
+        if direction == -1:
             return "SELL"
 
         return "HOLD"

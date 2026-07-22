@@ -7,13 +7,17 @@ from sqlalchemy import (
     Integer,
     String,
 )
+
+from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 
 from app.db.database import Base
 
 
 class Risk(Base):
+
     __tablename__ = "risk"
+
 
     # =====================================================
     # PRIMARY KEY
@@ -25,18 +29,30 @@ class Risk(Base):
         index=True,
     )
 
+
     # =====================================================
     # OWNER
-    # One default profile per user
+    # One Risk profile per user
     # =====================================================
 
     user_id = Column(
         Integer,
-        ForeignKey("users.id"),
+        ForeignKey(
+            "users.id",
+            ondelete="CASCADE",
+        ),
         nullable=False,
         unique=True,
         index=True,
     )
+
+
+    user = relationship(
+        "User",
+        back_populates="risk",
+    )
+
+
 
     # =====================================================
     # GLOBAL
@@ -48,16 +64,22 @@ class Risk(Base):
         default=True,
     )
 
+
+
     # =====================================================
-    # POSITION SIZE
+    # MONEY MANAGEMENT
     # =====================================================
 
-    # DYNAMIC | FIXED
+    # FIXED / DYNAMIC
+
     risk_mode = Column(
         String(20),
         nullable=False,
         default="DYNAMIC",
     )
+
+
+    # Percentage of balance per trade
 
     risk_percent = Column(
         Float,
@@ -65,10 +87,12 @@ class Risk(Base):
         default=1.0,
     )
 
+
     fixed_lot = Column(
         Float,
         nullable=True,
     )
+
 
     min_lot = Column(
         Float,
@@ -76,57 +100,40 @@ class Risk(Base):
         default=0.01,
     )
 
+
     max_lot = Column(
         Float,
         nullable=False,
         default=5.0,
     )
 
+
+
     # =====================================================
-    # TRADE PROTECTION
+    # TRADE LIMITS
     # =====================================================
 
-    stop_loss_pips = Column(
-        Float,
+    max_open_positions = Column(
+        Integer,
         nullable=False,
-        default=30,
+        default=1,
     )
 
-    take_profit_pips = Column(
-        Float,
+
+    max_trades_per_day = Column(
+        Integer,
         nullable=False,
-        default=60,
+        default=5,
     )
 
-    risk_reward_ratio = Column(
-        Float,
+
+    cooldown_seconds = Column(
+        Integer,
         nullable=False,
-        default=2.0,
+        default=300,
     )
 
-    trailing_stop = Column(
-        Boolean,
-        nullable=False,
-        default=False,
-    )
 
-    trailing_stop_pips = Column(
-        Float,
-        nullable=False,
-        default=15,
-    )
-
-    break_even = Column(
-        Boolean,
-        nullable=False,
-        default=False,
-    )
-
-    break_even_pips = Column(
-        Float,
-        nullable=False,
-        default=10,
-    )
 
     # =====================================================
     # ACCOUNT PROTECTION
@@ -138,11 +145,13 @@ class Risk(Base):
         default=3.0,
     )
 
+
     max_daily_profit_percent = Column(
         Float,
         nullable=False,
         default=10.0,
     )
+
 
     max_drawdown_percent = Column(
         Float,
@@ -150,26 +159,10 @@ class Risk(Base):
         default=15.0,
     )
 
-    max_trades_per_day = Column(
-        Integer,
-        nullable=False,
-        default=5,
-    )
 
-    max_open_positions = Column(
-        Integer,
-        nullable=False,
-        default=1,
-    )
-
-    cooldown_seconds = Column(
-        Integer,
-        nullable=False,
-        default=300,
-    )
 
     # =====================================================
-    # TRADE FILTERS
+    # TRADE DIRECTION FILTER
     # =====================================================
 
     allow_buy = Column(
@@ -178,11 +171,17 @@ class Risk(Base):
         default=True,
     )
 
+
     allow_sell = Column(
         Boolean,
         nullable=False,
         default=True,
     )
+
+
+    # =====================================================
+    # MARKET FILTERS
+    # =====================================================
 
     allow_news_trading = Column(
         Boolean,
@@ -190,14 +189,17 @@ class Risk(Base):
         default=False,
     )
 
+
     trading_session = Column(
         String(20),
         nullable=False,
         default="ALL",
     )
 
+
+
     # =====================================================
-    # EMERGENCY SETTINGS
+    # EMERGENCY PROTECTION
     # =====================================================
 
     close_all_on_daily_loss = Column(
@@ -206,11 +208,13 @@ class Risk(Base):
         default=True,
     )
 
+
     disable_bot_on_daily_loss = Column(
         Boolean,
         nullable=False,
         default=True,
     )
+
 
     close_all_on_disconnect = Column(
         Boolean,
@@ -218,19 +222,22 @@ class Risk(Base):
         default=True,
     )
 
+
+
     # =====================================================
     # AUDIT
     # =====================================================
 
     created_at = Column(
         DateTime(timezone=True),
-        server_default=func.now(),
         nullable=False,
+        server_default=func.now(),
     )
+
 
     updated_at = Column(
         DateTime(timezone=True),
+        nullable=False,
         server_default=func.now(),
         onupdate=func.now(),
-        nullable=False,
     )

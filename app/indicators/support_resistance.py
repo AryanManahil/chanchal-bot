@@ -4,7 +4,8 @@ import pandas as pd
 class SupportResistanceIndicator:
 
     LOOKBACK = 20
-    TOLERANCE = 0.0015  # 0.15%
+
+    BREAKOUT_BUFFER = 0.001
 
     # ==========================================
     # CALCULATE LEVELS
@@ -20,6 +21,7 @@ class SupportResistanceIndicator:
         window = df.tail(lookback)
 
         support = window["low"].min()
+
         resistance = window["high"].max()
 
         return support, resistance
@@ -32,7 +34,7 @@ class SupportResistanceIndicator:
     def signal(
         cls,
         df: pd.DataFrame,
-    ) -> str:
+    ):
 
         if len(df) < cls.LOOKBACK:
             return "HOLD"
@@ -41,15 +43,26 @@ class SupportResistanceIndicator:
 
         close = df["close"].iloc[-1]
 
-        support_zone = support * (1 + cls.TOLERANCE)
-        resistance_zone = resistance * (1 - cls.TOLERANCE)
+        previous = df["close"].iloc[-2]
 
-        # Bounce from support
-        if close <= support_zone:
+        # ============================
+        # Breakout BUY
+        # ============================
+
+        if (
+            previous <= resistance
+            and close > resistance * (1 + cls.BREAKOUT_BUFFER)
+        ):
             return "BUY"
 
-        # Rejection from resistance
-        if close >= resistance_zone:
+        # ============================
+        # Breakdown SELL
+        # ============================
+
+        if (
+            previous >= support
+            and close < support * (1 - cls.BREAKOUT_BUFFER)
+        ):
             return "SELL"
 
         return "HOLD"

@@ -48,24 +48,15 @@ class EMAIndicator:
             cls.SLOW_PERIOD,
         )
 
-        prev_fast = fast.iloc[-2]
-        prev_slow = slow.iloc[-2]
+        current_fast = fast.iloc[-1]
+        current_slow = slow.iloc[-1]
 
-        curr_fast = fast.iloc[-1]
-        curr_slow = slow.iloc[-1]
-
-        # Bullish crossover
-        if (
-            prev_fast <= prev_slow
-            and curr_fast > curr_slow
-        ):
+        # Strong Up Trend
+        if current_fast > current_slow:
             return "BUY"
 
-        # Bearish crossover
-        if (
-            prev_fast >= prev_slow
-            and curr_fast < curr_slow
-        ):
+        # Strong Down Trend
+        if current_fast < current_slow:
             return "SELL"
 
         return "HOLD"

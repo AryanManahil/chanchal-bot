@@ -146,28 +146,32 @@ class RiskService(BaseService):
             self,
             balance: float,
             risk: Risk,
+            stop_loss_distance: float,
+            symbol: str,
     ) -> float:
 
         # =====================================
-        # FIXED LOT MODE
+        # FIXED LOT
         # =====================================
 
         if risk.risk_mode.upper() == "FIXED":
 
-            if risk.fixed_lot is not None:
+            if risk.fixed_lot:
                 return round(
                     risk.fixed_lot,
-                    2,
+                    2
                 )
 
         # =====================================
-        # DYNAMIC RISK MODE
+        # VALIDATION
         # =====================================
 
-        if risk.stop_loss_pips <= 0:
+        if stop_loss_distance <= 0:
             return risk.min_lot
 
-        # money risk per trade
+        # =====================================
+        # MONEY RISK
+        # =====================================
 
         risk_amount = (
                 balance *
@@ -175,38 +179,64 @@ class RiskService(BaseService):
                 100
         )
 
-        # approximate pip value
-        pip_value = 10.0
+        # =====================================
+        # MT5 SYMBOL INFO
+        # =====================================
+
+        info = mt5.symbol_info(
+            symbol
+        )
+
+        if info is None:
+            return risk.min_lot
+
+        tick_value = (
+            info.trade_tick_value
+        )
+
+        tick_size = (
+            info.trade_tick_size
+        )
+
+        if tick_value <= 0 or tick_size <= 0:
+            return risk.min_lot
+
+        # =====================================
+        # VALUE PER PRICE MOVE
+        # =====================================
+
+        loss_per_lot = (
+                               stop_loss_distance /
+                               tick_size
+                       ) * tick_value
+
+        if loss_per_lot <= 0:
+            return risk.min_lot
 
         lot = (
                 risk_amount /
-                (
-                        risk.stop_loss_pips *
-                        pip_value
-                )
+                loss_per_lot
         )
 
-        # minimum lot protection
+        # =====================================
+        # LIMITS
+        # =====================================
 
         lot = max(
             lot,
-            risk.min_lot,
+            risk.min_lot
         )
-
-        # maximum lot protection
 
         lot = min(
             lot,
-            risk.max_lot,
+            risk.max_lot
         )
-
-        if lot < risk.min_lot:
-            lot = risk.min_lot
 
         return round(
             lot,
-            2,
+            2
         )
+
     # =====================================
     # DAILY LOSS
     # =====================================

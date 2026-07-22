@@ -1,17 +1,20 @@
-from typing import Optional
 from datetime import datetime
+from enum import Enum
+from typing import Optional
 
 from pydantic import (
     BaseModel,
+    ConfigDict,
     Field,
 )
+
 
 
 # =====================================================
 # ENUM
 # =====================================================
 
-class RiskMode(str):
+class RiskMode(str, Enum):
 
     DYNAMIC = "DYNAMIC"
 
@@ -25,6 +28,7 @@ class RiskMode(str):
 
 class RiskBase(BaseModel):
 
+
     # =================================================
     # GLOBAL
     # =================================================
@@ -32,12 +36,13 @@ class RiskBase(BaseModel):
     enabled: bool = True
 
 
+
     # =================================================
-    # POSITION SIZE
+    # MONEY MANAGEMENT
     # =================================================
 
-    risk_mode: str = Field(
-        default="DYNAMIC"
+    risk_mode: RiskMode = (
+        RiskMode.DYNAMIC
     )
 
 
@@ -48,39 +53,45 @@ class RiskBase(BaseModel):
     )
 
 
-    fixed_lot: Optional[float] = None
+    fixed_lot: Optional[float] = Field(
+        default=None,
+        gt=0,
+    )
 
 
-    min_lot: float = 0.01
+    min_lot: float = Field(
+        default=0.01,
+        gt=0,
+    )
 
 
-    max_lot: float = 5.0
+    max_lot: float = Field(
+        default=5.0,
+        gt=0,
+    )
 
 
 
     # =================================================
-    # TRADE PROTECTION
+    # TRADE LIMITS
     # =================================================
 
-    stop_loss_pips: float = 30
+    max_open_positions: int = Field(
+        default=1,
+        ge=1,
+    )
 
 
-    take_profit_pips: float = 60
+    max_trades_per_day: int = Field(
+        default=5,
+        ge=1,
+    )
 
 
-    risk_reward_ratio: float = 2.0
-
-
-    trailing_stop: bool = False
-
-
-    trailing_stop_pips: float = 15
-
-
-    break_even: bool = False
-
-
-    break_even_pips: float = 10
+    cooldown_seconds: int = Field(
+        default=300,
+        ge=0,
+    )
 
 
 
@@ -88,27 +99,27 @@ class RiskBase(BaseModel):
     # ACCOUNT PROTECTION
     # =================================================
 
-    max_daily_loss_percent: float = 3
+    max_daily_loss_percent: float = Field(
+        default=3.0,
+        gt=0,
+    )
 
 
-    max_daily_profit_percent: float = 10
+    max_daily_profit_percent: float = Field(
+        default=10.0,
+        gt=0,
+    )
 
 
-    max_drawdown_percent: float = 15
-
-
-    max_trades_per_day: int = 5
-
-
-    max_open_positions: int = 1
-
-
-    cooldown_seconds: int = 300
+    max_drawdown_percent: float = Field(
+        default=15.0,
+        gt=0,
+    )
 
 
 
     # =================================================
-    # FILTERS
+    # TRADE DIRECTION FILTER
     # =================================================
 
     allow_buy: bool = True
@@ -116,6 +127,11 @@ class RiskBase(BaseModel):
 
     allow_sell: bool = True
 
+
+
+    # =================================================
+    # MARKET FILTER
+    # =================================================
 
     allow_news_trading: bool = False
 
@@ -135,7 +151,6 @@ class RiskBase(BaseModel):
 
 
     close_all_on_disconnect: bool = True
-
 
 
 
@@ -163,7 +178,7 @@ class RiskUpdate(
     enabled: Optional[bool] = None
 
 
-    risk_mode: Optional[str] = None
+    risk_mode: Optional[RiskMode] = None
 
 
     risk_percent: Optional[float] = None
@@ -179,25 +194,13 @@ class RiskUpdate(
 
 
 
-    stop_loss_pips: Optional[float] = None
+    max_open_positions: Optional[int] = None
 
 
-    take_profit_pips: Optional[float] = None
+    max_trades_per_day: Optional[int] = None
 
 
-    risk_reward_ratio: Optional[float] = None
-
-
-    trailing_stop: Optional[bool] = None
-
-
-    trailing_stop_pips: Optional[float] = None
-
-
-    break_even: Optional[bool] = None
-
-
-    break_even_pips: Optional[float] = None
+    cooldown_seconds: Optional[int] = None
 
 
 
@@ -208,15 +211,6 @@ class RiskUpdate(
 
 
     max_drawdown_percent: Optional[float] = None
-
-
-    max_trades_per_day: Optional[int] = None
-
-
-    max_open_positions: Optional[int] = None
-
-
-    cooldown_seconds: Optional[int] = None
 
 
 
@@ -243,7 +237,6 @@ class RiskUpdate(
 
 
 
-
 # =====================================================
 # RESPONSE
 # =====================================================
@@ -259,14 +252,14 @@ class RiskResponse(
 
     created_at: datetime
 
+
     updated_at: datetime
 
 
-    class Config:
 
-        from_attributes = True
-
-
+    model_config = ConfigDict(
+        from_attributes=True
+    )
 
 
 
@@ -281,7 +274,6 @@ class TradeValidationResponse(
     allowed: bool
 
     message: str
-
 
 
 
